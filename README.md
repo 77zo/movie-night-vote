@@ -10,15 +10,13 @@ CPIT-405 · Internet Applications · King Abdulaziz University
 ## Run with Docker Compose
 1. Install Docker with Compose and start the Docker engine.
 2. In the project folder, copy `.env.example` to `.env`. Set `DB_PASSWORD` to a randomly generated password. The initial database uses this value when the volume is first created.
-3. Optionally set `TMDB_TOKEN` to your TMDB API Read Access Token. It belongs on the server.
-4. Run `docker compose up --build -d` and visit http://localhost:8080. The first build installs dependencies and initializes MariaDB. The named volume preserves accounts, rooms and votes between restarts. Use `docker compose down` to stop.
+3. Run `docker compose up --build -d` and visit http://localhost:8080. The first build installs dependencies and initializes MariaDB. The named volume preserves accounts, rooms and votes between restarts. Use `docker compose down` to stop.
 
 ## Use the application
 Register, create a room and share its eight-character invitation code. Friends register or sign in and join the room. Browse movie posters, read a synopsis, search by title or filter the collection. Nominate at least two films. The host opens voting. A member may select a new film before the host closes the ballot. Only the final selection counts. If the leaders tie, the host can open a fresh ballot containing just the tied films. Room updates are polled every 3.5 seconds. Profiles support display-name changes.
 
-## Film sources
-With a TMDB read token, the backend fetches weekly trending movies, title-search results and movie genres from TMDB. This product uses the TMDB API but is not endorsed or certified by TMDB.
-Without the token, the catalog combines Apple's Top Movies JSON charts from Saudi Arabia, the US and the UK. Search matches titles within those charts and the genre menu filters the returned films. Each film links to its Apple listing. If every storefront is unavailable, the catalog displays a retry action.
+## Film catalog
+The backend uses Cinemeta, Stremio's official catalog add-on, for film titles, poster URLs, genres and descriptions. Browse popular films by genre, search by title, or use Load more to fetch another batch while browsing. Films are identified by IMDb ID. Cinemeta requires no API token.
 
 ## Run without Docker
 Use Node 24, PHP 8.2+ with curl and pdo_mysql, and MariaDB 11. Create a database with the utf8mb4 character set. Import `database/schema.sql` into it and grant the application's dedicated database user SELECT, INSERT, UPDATE and DELETE on that database. Set `DB_DSN` (e.g. `mysql:host=127.0.0.1;dbname=movie_night;charset=utf8mb4`), `DB_USER` and `DB_PASSWORD` in the PHP server environment. Use a working CA certificate bundle for outgoing HTTPS. Run `npm ci`, then `npm run build`. From this folder run `php -S 127.0.0.1:8080 -t dist` for local use.

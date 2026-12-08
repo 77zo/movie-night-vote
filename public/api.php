@@ -36,7 +36,9 @@ function run(): mixed {
     if ($op==='movies') {
         $q=trim((string)($_GET['q'] ?? ''));
         if (strlen($q)>200) fail(422,'Search text is too long.');
-        $result=catalog($q);
+        $skip=filter_var($_GET['skip'] ?? 0,FILTER_VALIDATE_INT,['options'=>['min_range'=>0,'max_range'=>10000]]);
+        if ($skip===false) fail(422,'Invalid catalog offset.');
+        $result=catalog($q, (string)($_GET['genre'] ?? ''), $skip);
         // Remember only server-provided titles and poster URLs for nominations.
         foreach ($result['films'] as $film) $_SESSION['films'][$film['id']]=[$film['title'],$film['poster']];
         $_SESSION['films']=array_slice($_SESSION['films'] ?? [],-500,null,true);

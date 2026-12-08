@@ -1,65 +1,59 @@
 <?php
 function remoteJson(string $url, array $headers = []): array {
     $h = curl_init($url);
-    curl_setopt_array($h, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 10, CURLOPT_HTTPHEADER => $headers]);
+    curl_setopt_array($h, [
+        CURLOPT_RETURNTRANSFER=>true, CURLOPT_TIMEOUT=>10, CURLOPT_HTTPHEADER=>$headers,
+        CURLOPT_FOLLOWLOCATION=>true, CURLOPT_MAXREDIRS=>3, CURLOPT_REDIR_PROTOCOLS=>CURLPROTO_HTTPS,
+    ]);
     $body = curl_exec($h);
     $ok = curl_getinfo($h, CURLINFO_RESPONSE_CODE) === 200;
     if (!$ok || !$body) fail(503, 'The film catalog is unavailable. Try again.');
     return json_decode($body, true, 512, JSON_THROW_ON_ERROR);
 }
-function catalog(string $query): array {
-    $token = getenv('TMDB_TOKEN');
-    if ($token) {
-        $endpoint = $query === '' ? 'trending/movie/week' : 'search/movie?query=' . rawurlencode($query);
-        $headers = ['Authorization: Bearer ' . $token];
-        $genres = array_column(remoteJson('https://api.themoviedb.org/3/genre/movie/list', $headers)['genres'], 'name', 'id');
-        $rows = remoteJson('https://api.themoviedb.org/3/' . $endpoint, $headers)['results'];
-        $films = [];
-        foreach ($rows as $r) {
-            $tags = array_map(fn($id) => $genres[$id] ?? 'Other', $r['genre_ids'] ?? []);
-            $films[] = ['id'=>'tmdb-'.$r['id'],'title'=>$r['title'],'year'=>substr($r['release_date'] ?? '',0,4),'tags'=>$tags,'description'=>$r['overview'],'poster'=>empty($r['poster_path']) ? '' : 'https://image.tmdb.org/t/p/w342'.$r['poster_path']];
-        }
-        return ['source'=>'TMDB','films'=>$films];
-    }
-    return appleCatalog($query);
-}
+const CINEMETA = 'https://v3-cinemeta.strem.io';
+const FILM_GENRES = ['Action','Adventure','Animation','Biography','Comedy','Crime','Documentary','Drama','Family','Fantasy','History','Horror','Mystery','Romance','Sci-Fi','Sport','Thriller','War','Western'];
 
-function appleCatalog(string $query): array {
+function catalog(string $query, string $genre, int $skip): array {
+    if ($genre !== '' && !in_array($genre, FILM_GENRES, true)) fail(422, 'Unknown genre.');
+    $options = ['search'=>$query, 'genre'=>$genre, 'skip'=>$skip];
+    $extra = http_build_query(array_filter($options), '', '&', PHP_QUERY_RFC3986);
+    $payload = remoteJson(CINEMETA . '/catalog/movie/top' . ($extra ? '/' . $extra : '') . '.json');
+    $rows = $payload['metas'] ?? [];
     $films = [];
-    $seenIds = [];
-    // Prefer Saudi storefront links and add titles available on other charts.
-    foreach (['sa', 'us', 'gb'] as $country) {
-        try {
-            $entries = remoteJson("https://itunes.apple.com/$country/rss/topmovies/limit=100/json")['feed']['entry'] ?? [];
-        } catch (ApiError | JsonException) {
-            continue;
-        }
-        foreach ($entries as $entry) {
-            $id = $entry['id']['attributes']['im:id'] ?? '';
-            $title = $entry['im:name']['label'] ?? '';
-            if ($id === '' || $title === '') continue;
-            $year = substr($entry['im:releaseDate']['label'] ?? '', 0, 4);
-            // Some storefronts include the release year in the title or reuse an ID.
-            $normalizedTitle = preg_replace('/\s*\(' . preg_quote($year, '/') . '\)\s*$/u', '', $title);
-            $release = strtolower(trim(str_replace('’', "'", $normalizedTitle))) . '|' . $year;
-            if (isset($seenIds[$id])) continue;
-            $seenIds[$id] = true;
-            if (isset($films[$release])) continue;
-            $images = $entry['im:image'] ?? [];
-            $films[$release] = [
-                'id' => 'apple-' . $id,
-                'title' => $title,
-                'year' => $year,
-                'tags' => [$entry['category']['attributes']['label'] ?? 'Other'],
-                'description' => $entry['summary']['label'] ?? '',
-                'poster' => $images ? end($images)['label'] : '',
-                'url' => $entry['id']['label'],
-            ];
-        }
+    foreach ($rows as $row) {
+        $id = $row['id'] ?? '';
+        if (!preg_match('/^tt\d+$/D', $id) || empty($row['name'])) continue;
+        $films[$id] = [
+            'id'=>$id, 'title'=>$row['name'], 'year'=>$row['releaseInfo'] ?? '',
+            'tags'=>$row['genres'] ?? $row['genre'] ?? [],
+            'description'=>$row['description'] ?? '', 'poster'=>$row['poster'] ?? '',
+        ];
     }
-    if (!$films) fail(503, 'The film catalog is unavailable. Try again.');
-    return [
-        'source' => 'Apple',
-        'films' => array_values(array_filter($films, fn($film) => $query === '' || stripos($film['title'], $query) !== false)),
-    ];
+    // Search previews may omit genres. Resolve those films in parallel.
+    $missing = array_filter($films, fn($film) => !$film['tags']);
+    if ($missing) {
+        $multi = curl_multi_init();
+        $requests = [];
+        foreach ($missing as $id => $film) {
+            $request = curl_init(CINEMETA . '/meta/movie/' . $id . '.json');
+            curl_setopt_array($request, [CURLOPT_RETURNTRANSFER=>true, CURLOPT_TIMEOUT=>5]);
+            curl_multi_add_handle($multi, $request);
+            $requests[$id] = $request;
+        }
+        do {
+            $status = curl_multi_exec($multi, $running);
+            if ($running && $status === CURLM_OK && curl_multi_select($multi) === -1) usleep(10000);
+        } while ($running && $status === CURLM_OK);
+        foreach ($requests as $id => $request) {
+            if (curl_getinfo($request, CURLINFO_RESPONSE_CODE) === 200) {
+                $meta = json_decode(curl_multi_getcontent($request), true)['meta'] ?? [];
+                $films[$id]['tags'] = $meta['genres'] ?? $meta['genre'] ?? [];
+            }
+            curl_multi_remove_handle($multi, $request);
+        }
+        curl_multi_close($multi);
+    }
+    if ($genre !== '') $films = array_filter($films, fn($film) => in_array($genre, $film['tags'], true));
+    // Catalog offsets advance in batches of 50 even when individual rows are omitted.
+    return ['genres'=>FILM_GENRES, 'films'=>array_values($films), 'next'=>$query === '' && $rows && $skip < 10000 ? $skip + 50 : null];
 }
