@@ -26,6 +26,7 @@ function catalog(string $query): array {
 
 function appleCatalog(string $query): array {
     $films = [];
+    $seenIds = [];
     // Prefer Saudi storefront links and add titles available on other charts.
     foreach (['sa', 'us', 'gb'] as $country) {
         try {
@@ -38,8 +39,11 @@ function appleCatalog(string $query): array {
             $title = $entry['im:name']['label'] ?? '';
             if ($id === '' || $title === '') continue;
             $year = substr($entry['im:releaseDate']['label'] ?? '', 0, 4);
-            // Apple may list the same release under separate storefront IDs.
-            $release = strtolower($title) . '|' . $year;
+            // Some storefronts include the release year in the title or reuse an ID.
+            $normalizedTitle = preg_replace('/\s*\(' . preg_quote($year, '/') . '\)\s*$/u', '', $title);
+            $release = strtolower(trim(str_replace('’', "'", $normalizedTitle))) . '|' . $year;
+            if (isset($seenIds[$id])) continue;
+            $seenIds[$id] = true;
             if (isset($films[$release])) continue;
             $images = $entry['im:image'] ?? [];
             $films[$release] = [
