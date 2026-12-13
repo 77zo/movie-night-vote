@@ -1,0 +1,7 @@
+CREATE TABLE IF NOT EXISTS room_blocks (
+  room CHAR(8) NOT NULL,
+  user_id INT NOT NULL,
+  PRIMARY KEY(room,user_id),
+  FOREIGN KEY(room) REFERENCES rooms(code) ON DELETE CASCADE,
+  FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

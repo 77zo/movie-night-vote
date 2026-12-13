@@ -2,3 +2,7 @@ node_modules
 dist
 .env
 .git
+docs
+tests
+test-results
+playwright-report
