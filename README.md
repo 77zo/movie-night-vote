@@ -1,34 +1,58 @@
-# Movie Night Vote
-CPIT-405 · Internet Applications · King Abdulaziz University
+# Tonight’s Film | فيلم الليلة
 
-| Team member | Student ID |
-|---|---|
+**CPIT-405 · Internet Applications · King Abdulaziz University**
+
+Tonight’s Film is a bilingual web app that helps friends choose a movie together. A host creates a room and shares an invitation link, QR code, or eight-character room code. Members search for films, filter by genre, and nominate their favorites.
+
+Once at least two films are nominated, the host can open voting and optionally set a time limit. Each member can change their vote until voting ends. Vote totals stay hidden until the host closes the ballot. If films tie for first place, the host can start a runoff or draw a winner at random. The room keeps a history of past winners.
+
+## Team
+
+| Name | Student ID |
+| --- | --- |
 | Motaz Alsayed | 2339709 |
 | Abdulaziz Bukhari | 2338742 |
 | Abdulmalik Aldhahri | 2337862 |
 
-## Run with Docker Compose
-1. Install Docker with Compose and start the Docker engine.
-2. In the project folder, copy `.env.example` to `.env`. Set `DB_PASSWORD` to a randomly generated password. The initial database uses this value when the volume is first created.
-3. Run `docker compose up --build -d` and visit http://localhost:8080. The first build installs dependencies and initializes MariaDB. The named volume preserves accounts, rooms and votes between restarts. Use `docker compose down` to stop.
+## Technologies
 
-## Use the application
-Register, create a room and share its eight-character invitation code. Friends register or sign in and join the room. Browse movie posters, read a synopsis, search by title or filter the collection. Nominate at least two films. The host opens voting. A member may select a new film before the host closes the ballot. Only the final selection counts. If the leaders tie, the host can open a fresh ballot containing just the tied films. Room updates are polled every 3.5 seconds. Profiles support display-name changes.
+- **Frontend** — React, React Router, Vite, and CSS. The interface supports English and Arabic, right-to-left layouts, and light and dark themes.
+- **Backend** — PHP and MariaDB handle accounts, sessions, room membership, nominations, and votes.
+- **Movie data** — Cinemeta and the Studio Ghibli API provide film details. The app labels cached and local results when a service is unavailable.
 
-## Film catalog
-The backend uses Cinemeta, Stremio's official catalog add-on, for film titles, poster URLs, genres and descriptions. Browse popular films by genre, search by title, or use Load more to fetch another batch while browsing. Films are identified by IMDb ID. Cinemeta requires no API token.
+## Run locally with Docker
 
-## Run without Docker
-Use Node 24, PHP 8.2+ with curl and pdo_mysql, and MariaDB 11. Create a database with the utf8mb4 character set. Import `database/schema.sql` into it and grant the application's dedicated database user SELECT, INSERT, UPDATE and DELETE on that database. Set `DB_DSN` (e.g. `mysql:host=127.0.0.1;dbname=movie_night;charset=utf8mb4`), `DB_USER` and `DB_PASSWORD` in the PHP server environment. Use a working CA certificate bundle for outgoing HTTPS. Run `npm ci`, then `npm run build`. From this folder run `php -S 127.0.0.1:8080 -t dist` for local use.
+Install Docker Desktop with Docker Compose, start Docker Desktop, and open PowerShell in the project folder containing `compose.yaml`.
 
-For public hosting, use HTTPS and a persistent MariaDB database. Point the web server at the built frontend directory and keep the server folder one level above the document root. Keep configuration and session storage private. The PHP built-in server is for local development.
+1. Create the configuration file if it does not already exist.
 
-## Code map
-- `src/` — React interface, React Router navigation, protected screens, catalog and ballot.
-- `public/api.php` — JSON API for accounts, rooms, nominations and ballots.
-- `server/` — sessions, prepared queries, room access and external film data.
-- `database/schema.sql` — normalized MariaDB schema; unique membership, nomination and per-round vote constraints.
-- `Dockerfile` and `compose.yaml` — reproducible build and two-service deployment.
+   ```powershell
+   if (!(Test-Path .env)) { Copy-Item .env.example .env }
+   notepad .env
+   ```
 
-## Group demonstration
-Use two separate browser profiles so each has its own session. Show registration and sign-in, a profile edit, room creation, joining by code, poster browsing, search, nomination, vote changes and a tie leading to a runoff. Refresh both browsers after closing the final round to show that they display the same saved winner.
+2. For a new installation, set `DB_PASSWORD` to a strong, unique password. Keep `DEMO_CATALOG=0` to use the external movie APIs and `TRUST_PROXY=0` for local access. Save and close the file. If you already have a database, keep its original password. Keep `.env` out of Git.
+
+3. Build and start the application.
+
+   ```powershell
+   docker compose up --build -d --wait
+   ```
+
+4. Open [http://localhost:8030](http://localhost:8030), register an account, and create a room. To try voting with a second account on the same computer, open the invitation link in a private browser window.
+
+Docker Compose initializes the database on first startup and stores data in a named volume.
+
+### Stop and restart
+
+To stop the application while keeping the database, run
+
+```powershell
+docker compose down
+```
+
+To start it again, run
+
+```powershell
+docker compose up -d --wait
+```

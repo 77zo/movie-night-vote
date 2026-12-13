@@ -1,0 +1,27 @@
+name: CI
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run lint && npm test && npm run build
+      - run: find server public tests -name "*.php" -print0 | xargs -0 -n1 php -l
+      - run: php tests/ballot_test.php
+      - run: npx playwright install --with-deps chromium
+      - name: Verify local services
+        run: |
+          echo "DB_PASSWORD=$(openssl rand -hex 24)" > .env
+          echo "DEMO_CATALOG=1" >> .env
+          docker compose up --build --wait --wait-timeout 180
+          python3 tests/api.py
+          npm run e2e
+      - if: always()
+        run: docker compose down

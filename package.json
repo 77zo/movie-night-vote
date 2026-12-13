@@ -4,14 +4,35 @@
   "type": "module",
   "scripts": {
     "build": "vite build",
-    "dev": "vite"
+    "dev": "vite",
+    "lint": "eslint src",
+    "test": "vitest run",
+    "e2e": "playwright test",
+    "format": "prettier --write src tests/*.jsx tests/*.js"
   },
   "dependencies": {
-    "react": "latest",
-    "react-dom": "latest",
-    "react-router-dom": "latest"
+    "@fontsource/fraunces": "5.3.2",
+    "@fontsource/ibm-plex-sans-arabic": "5.3.1",
+    "@fontsource/plus-jakarta-sans": "5.3.1",
+    "canvas-confetti": "1.9.4",
+    "qrcode.react": "4.2.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "react-router-dom": "7.18.7"
   },
   "devDependencies": {
-    "vite": "latest"
+    "@playwright/test": "1.66.0",
+    "@testing-library/react": "16.3.3",
+    "@vitejs/plugin-react": "6.3.1",
+    "axe-core": "4.14.1",
+    "eslint": "9.39.5",
+    "eslint-plugin-jsx-a11y": "6.10.2",
+    "eslint-plugin-react": "7.37.5",
+    "eslint-plugin-react-hooks": "7.1.1",
+    "jsdom": "31.3.0",
+    "prettier": "3.10.2",
+    "vite": "8.4.2",
+    "vite-plugin-pwa": "2.0.0",
+    "vitest": "5.1.2"
   }
 }
