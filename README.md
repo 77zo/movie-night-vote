@@ -6,13 +6,24 @@ Tonight’s Film is a bilingual web app that helps friends choose a movie togeth
 
 Once at least two films are nominated, the host can open voting and optionally set a time limit. Each member can change their vote until voting ends. Vote totals stay hidden until the host closes the ballot. If films tie for first place, the host can start a runoff or draw a winner at random. The room keeps a history of past winners.
 
+## Live demo and documentation
+
+[Open Tonight’s Film](https://movie-night.alwaysdata.net/)
+
+1. Create an account, sign in and create a room. Share the invitation link or room code with another member.
+2. Search for films, filter by genre and nominate at least two titles.
+3. As host, open voting. Each member can vote and change their choice before the ballot closes.
+4. Close voting to display the winner. If there is a tie, start a runoff or draw a winner. Refresh the room to see the saved result.
+
+See the [Arabic user guide](docs/Guide-AR.pdf), [API documentation](docs/API.md) and [five-minute video walkthrough with Arabic captions](docs/Movie-Night-Demo.mp4).
+
 ## Team
 
-| Name | Student ID |
-| --- | --- |
-| Motaz Alsayed | 2339709 |
-| Abdulaziz Bukhari | 2338742 |
-| Abdulmalik Aldhahri | 2337862 |
+| Name | Student ID | Contribution |
+| --- | --- | --- |
+| Motaz Alsayed | 2339709 | Account, catalog and voting APIs, database schema and server setup |
+| Abdulaziz Bukhari | 2338742 | React routing, protected pages, account screens, build configuration and deployment |
+| Abdulmalik Aldhahri | 2337862 | Movie discovery, room voting, results and end-to-end tests |
 
 ## Technologies
 
